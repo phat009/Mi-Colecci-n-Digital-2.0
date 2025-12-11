@@ -1,0 +1,172 @@
+import os
+import struct
+
+
+ARCHIVO_TXT = "coleccion_mix.txt"
+ARCHIVO_BIN = "stats_data.bin"
+
+def validar_entrada(texto):
+    """
+    Funcion para validar que el texto no este vacio.
+    Usa 'raise' como se solicito en los requisitos.
+    """
+    if not texto or texto.strip() == "":
+        raise ValueError("El campo no puede estar vacio.")
+    return texto.strip()
+
+def obtener_nuevo_id():
+    """
+    Genera un ID incremental basado en las lineas del archivo de texto.
+    Si el archivo no existe, empieza en 1.
+    """
+    if not os.path.exists(ARCHIVO_TXT):
+        return 1
+    with open(ARCHIVO_TXT, "r", encoding="utf-8") as f:
+        lineas = f.readlines()
+        return len(lineas) + 1
+
+def guardar_binario(id_item, valor_numerico):
+    """
+    Guarda el ID (entero) y un valor numerico (flotante) en formato binario.
+    Usa struct: 'i' para int, 'f' para float.
+    """
+    try:
+    
+        with open(ARCHIVO_BIN, "ab") as f:
+            datos_pack = struct.pack('if', id_item, valor_numerico)
+            f.write(datos_pack)
+    except IOError as e:
+        print(f"Error critico al guardar binario: {e}")
+
+def agregar_elemento():
+    print("\n--- AGREGAR NUEVO ELEMENTO ---")
+    print("Categorias sugeridas: OPM, Pelicula, Elden Ring, Musica")
+    
+    try:
+        nombre = validar_entrada(input("Nombre del elemento (Ej. Saitama, Moonveil): "))
+        categoria = validar_entrada(input("Categoria/Origen (Ej. Anime, Juego, Musica): "))
+        detalle = validar_entrada(input("Detalle (Ej. Creador, Tipo de arma, Album): "))
+        valor_str = input("Ingrese valor numerico (Poder, Daño, Calificacion 1-100, etc): ")
+        if not valor_str.isdigit() and not valor_str.replace('.', '', 1).isdigit():
+            raise TypeError("El valor debe ser un numero.")
+        
+        valor_numerico = float(valor_str)
+        nuevo_id = obtener_nuevo_id()
+        with open(ARCHIVO_TXT, "a", encoding="utf-8") as f:
+            f.write(f"{nuevo_id}|{nombre}|{categoria}|{detalle}\n")
+        guardar_binario(nuevo_id, valor_numerico)
+
+        print(f"Elemento '{nombre}' guardado con exito (ID: {nuevo_id}).")
+
+    except ValueError as ve:
+        print(f"Error de validacion: {ve}")
+    except TypeError as te:
+        print(f"Error de tipo: {te}")
+    except Exception as e:
+        print(f"Ocurrio un error inesperado: {e}")
+
+def mostrar_coleccion():
+    print("\n--- LISTA COMPLETA (TXT) ---")
+    if not os.path.exists(ARCHIVO_TXT):
+        print("La coleccion esta vacia o el archivo no existe.")
+        return
+
+    try:
+        with open(ARCHIVO_TXT, "r", encoding="utf-8") as f:
+            print(f"{'ID':<5} {'NOMBRE':<25} {'CATEGORIA':<20} {'DETALLE'}")
+            print("-" * 70)
+            for linea in f:
+                partes = linea.strip().split("|")
+                if len(partes) == 4:
+                    print(f"{partes[0]:<5} {partes[1]:<25} {partes[2]:<20} {partes[3]}")
+    except FileNotFoundError:
+        print("Error: Archivo de texto no encontrado.")
+
+def buscar_elemento():
+    print("\n--- BUSCAR POR NOMBRE ---")
+    busqueda = input("Ingrese el nombre a buscar: ").lower()
+    encontrado = False
+
+    if not os.path.exists(ARCHIVO_TXT):
+        print("No hay base de datos para buscar.")
+        return
+
+    try:
+        with open(ARCHIVO_TXT, "r", encoding="utf-8") as f:
+            for linea in f:
+                partes = linea.strip().split("|")
+                if len(partes) == 4:
+                    nombre_actual = partes[1].lower()
+                    if busqueda in nombre_actual:
+                        print(f"ENCONTRADO: ID: {partes[0]} | Nombre: {partes[1]} | Categoria: {partes[2]}")
+                        encontrado = True
+        
+        if not encontrado:
+            print("No se encontraron coincidencias.")
+
+    except Exception as e:
+        print(f"Error al leer archivo: {e}")
+
+def mostrar_datos_binarios():
+    print("\n--- DATOS BINARIOS (ESTADISTICAS) ---")
+    print("Leyendo archivo .bin usando struct...")
+    
+    if not os.path.exists(ARCHIVO_BIN):
+        print("El archivo binario no existe aun.")
+        return
+
+    f = None
+    try:
+        f = open(ARCHIVO_BIN, "rb")
+        record_size = struct.calcsize('if') 
+        
+        print(f"{'ID':<5} {'VALOR NUMERICO (Poder/Daño/Rating)'}")
+        print("-" * 40)
+
+        while True:
+            bytes_read = f.read(record_size)
+            if not bytes_read:
+                break
+            data = struct.unpack('if', bytes_read)
+            print(f"{data[0]:<5} {data[1]:.2f}")
+
+    except IOError:
+        print("Error al abrir el archivo binario.")
+    finally:
+
+        if f:
+            f.close()
+        print("\n[Sistema]: Proceso de lectura binaria finalizado.")
+
+def menu():
+    while True:
+        print("\n===== COLECCION MIXTA 2.0 =====")
+        print("1. Agregar elemento")
+        print("2. Mostrar coleccion completa")
+        print("3. Buscar elemento por nombre")
+        print("4. Mostrar datos binarios (Nivel/Stats)")
+        print("5. Salir")
+        
+        opcion = input("Seleccione una opcion: ")
+
+        if opcion == "1":
+            agregar_elemento()
+        elif opcion == "2":
+            mostrar_coleccion()
+        elif opcion == "3":
+            buscar_elemento()
+        elif opcion == "4":
+            mostrar_datos_binarios()
+        elif opcion == "5":
+            print("Saliendo del sistema...")
+            break
+        else:
+            print("Opcion no valida, intente de nuevo.")
+
+if __name__ == "__main__":
+
+    if not os.path.exists(ARCHIVO_TXT):
+        print("Archivo de texto inicializado.")
+        open(ARCHIVO_TXT, 'w').close()
+    
+    menu()
